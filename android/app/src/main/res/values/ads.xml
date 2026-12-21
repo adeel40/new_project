@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AdMob IDs. These are Google's public TEST IDs: they show test ads and never pay out.
+  Replace all four with your own IDs from https://apps.admob.com before publishing.
+-->
+<resources>
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_rewarded" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+    <string name="admob_interstitial" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+    <string name="admob_banner" translatable="false">ca-app-pub-3940256099942544/9214589741</string>
+</resources>
