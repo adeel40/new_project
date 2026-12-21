@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!-- Renders the Fruit King launcher icon layers in 3D. Used by tools/make_icons.js (Playwright). -->
+<html><head><meta charset="utf-8"></head>
+<body style="margin:0;background:#000">
+<canvas id="c" width="1024" height="1024"></canvas>
+<script src="../src/three.min.js"></script>
+<script>
+const TAU = Math.PI * 2;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(1024, 1024, false); renderer.outputEncoding = THREE.sRGBEncoding; renderer.setClearColor(0, 0);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
+es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0x5060b0, side: THREE.BackSide })));
+[[0, 7, 5, 8, 3, 5], [-7, 2, 3, 2, 6, 3], [7, -1, 2, 2, 5, 2.5]].forEach(([x, y, z, w, h, k]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); });
+scene.environment = pm.fromScene(es, 0.02).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404080, 0.35));
+const key = new THREE.DirectionalLight(0xfff4e6, 1.0); key.position.set(3, 6, 10); scene.add(key);
+const rim = new THREE.DirectionalLight(0xaaccff, 1.0); rim.position.set(-6, 4, -3); scene.add(rim);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100); camera.position.set(0, 0, 20); camera.lookAt(0, 0, 0);
+
+function tex(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t; }
+const C = s => s / 2;
+const ring = (g, s, rf, col) => { g.fillStyle = col; g.beginPath(); g.arc(C(s), C(s), C(s) * rf, 0, TAU); g.fill(); };
+function radial(g, s, rf, cols) { const r = C(s) * rf, gr = g.createRadialGradient(C(s), C(s), 0, C(s), C(s), r); cols.forEach((c, i) => gr.addColorStop(i / (cols.length - 1), c)); g.fillStyle = gr; g.beginPath(); g.arc(C(s), C(s), r, 0, TAU); g.fill(); }
+function seeds(g, s, rf, n, off) { for (let i = 0; i < n; i++) { const a = i / n * TAU + off, rr = C(s) * rf; g.save(); g.translate(C(s) + Math.cos(a) * rr, C(s) + Math.sin(a) * rr); g.rotate(a); g.fillStyle = '#2a120c'; g.beginPath(); g.ellipse(0, 0, s * .028, s * .013, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(-s * .005, -s * .003, s * .008, s * .004, 0, 0, TAU); g.fill(); g.restore(); } }
+const face = tex(1024, (g, s) => { ring(g, s, 1, '#2b9a44'); ring(g, s, 0.95, '#effad5'); radial(g, s, 0.905, ['#c4001a', '#e8102e', '#ff2b45', '#ff5a5a']); seeds(g, s, 0.58, 14, 0); seeds(g, s, 0.32, 8, 0.4);
+  const gr = g.createRadialGradient(s * .35, s * .3, 0, s * .35, s * .3, s * .45); gr.addColorStop(0, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(C(s), C(s), C(s) * .9, 0, TAU); g.fill(); });
+const side = tex(256, (g, s) => { g.fillStyle = '#1f8a3a'; g.fillRect(0, 0, s, s); g.fillStyle = '#0d4f1e'; for (let i = 0; i < 22; i++) { const x = i / 22 * s; g.fillRect(x, 0, s / 22 * .45, s); } });
+side.wrapS = THREE.RepeatWrapping;
+
+function fruit(R) {
+  const grp = new THREE.Group(), h = 0.75, t = h / 2, rf = R - t;
+  const fm = new THREE.MeshPhysicalMaterial({ map: face, roughness: .4, clearcoat: .5, envMapIntensity: .15 });
+  const rm = new THREE.MeshPhysicalMaterial({ map: side, roughness: .4, clearcoat: .8, envMapIntensity: .5 });
+  const f = new THREE.Mesh(new THREE.CircleGeometry(rf, 96), fm); f.position.z = t;
+  const tor = new THREE.Mesh(new THREE.TorusGeometry(rf, t, 32, 128), rm); const uv = tor.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 3);
+  grp.add(f, tor); return grp;
+}
+function knife(blade = '#e8f0f6', guard = '#ffc928', handle = '#d2691e', grip = '#7a3b10') {
+  const g = new THREE.Group(), sh = new THREE.Shape();
+  sh.moveTo(0, 0); sh.lineTo(0.24, -0.6); sh.lineTo(0.24, -1.6); sh.lineTo(-0.24, -1.6); sh.lineTo(-0.24, -0.5); sh.quadraticCurveTo(-0.17, -0.2, 0, 0);
+  const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.045, bevelSegments: 3 }); bg.translate(0, 0, -0.02);
+  g.add(new THREE.Mesh(bg, new THREE.MeshPhysicalMaterial({ color: blade, metalness: 1, roughness: .12, clearcoat: 1 })));
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.12), new THREE.MeshStandardMaterial({ color: 0x8090a0, metalness: 1, roughness: .25 })); fl.position.set(-0.06, -1.04, 0); g.add(fl);
+  const gm = new THREE.MeshPhysicalMaterial({ color: guard, metalness: .95, roughness: .2, clearcoat: 1 });
+  const gd = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.55, 6, 16), gm); gd.rotation.z = Math.PI / 2; gd.position.y = -1.72; g.add(gd);
+  const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.0, 24), new THREE.MeshPhysicalMaterial({ color: handle, roughness: .45, clearcoat: .7 })); hd.position.y = -2.33; g.add(hd);
+  for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.04, 10, 28), new THREE.MeshStandardMaterial({ color: grip, roughness: .35, metalness: .4 })); r.rotation.x = Math.PI / 2; r.position.y = -1.98 - i * 0.23; g.add(r); }
+  const pm2 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), gm); pm2.position.y = -2.9; g.add(pm2);
+  g.rotation.y = 0.4; const w = new THREE.Group(); w.add(g); return w;
+}
+function crown() {
+  const g = new THREE.Group(), gold = new THREE.MeshPhysicalMaterial({ color: 0xffc928, metalness: 1, roughness: .18, clearcoat: 1, emissive: 0x3a2400 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.15, 0.7, 48, 1, true), gold); band.material.side = THREE.DoubleSide; g.add(band);
+  const rimT = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.1, 12, 48), gold); rimT.rotation.x = Math.PI / 2; rimT.position.y = -0.35; g.add(rimT);
+  const cols = [0xff2d55, 0x2ee0ff, 0x7dff6a, 0xff2d55, 0xc77dff];
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * TAU + Math.PI / 2;
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.0, 16), gold); sp.position.set(Math.cos(a) * 1.2, 0.8, Math.sin(a) * 1.2); g.add(sp);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), gold); ball.position.set(Math.cos(a) * 1.2, 1.35, Math.sin(a) * 1.2); g.add(ball);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshPhysicalMaterial({ color: cols[i], roughness: 0, clearcoat: 1, emissive: cols[i], emissiveIntensity: .35, flatShading: true }));
+    gem.position.set(Math.cos(a) * 1.24, 0, Math.sin(a) * 1.24); gem.scale.set(1, 1.3, .6); gem.lookAt(0, 0, 0); g.add(gem);
+  }
+  return g;
+}
+// Foreground composition, sized for the adaptive-icon safe zone.
+const fg = new THREE.Group(); scene.add(fg);
+const k1 = knife(), k2 = knife('#e8f0f6', '#ffc928', '#2f6ef0', '#173b8a');
+k1.position.set(-0.95, 1.25, 0.25); k1.rotation.z = -2.5; fg.add(k1);
+k2.position.set(1.1, 1.15, 0.2); k2.rotation.z = 2.35; fg.add(k2);
+const fr = fruit(2.3); fr.rotation.set(-0.38, 0.32, 0.2); fr.position.set(0, -0.7, 0.2); fg.add(fr);
+const cr = crown(); cr.position.set(-0.15, 2.35, 1.6); cr.rotation.set(0.3, 0.3, -0.12); cr.scale.setScalar(0.8); fg.add(cr);
+// juice drops
+const dm = new THREE.MeshPhysicalMaterial({ color: 0xd8001c, roughness: .05, clearcoat: 1, envMapIntensity: .4 });
+[[-2.7, -2.0, .32], [2.8, -0.6, .26], [-2.6, 0.4, .2], [2.4, -2.5, .2], [-1.2, -3.4, .16]].forEach(([x, y, r]) => { const d = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), dm); d.position.set(x, y, 1); fg.add(d); });
+
+window.renderLayer = (layer, scale = 1) => {
+  fg.scale.setScalar(scale);
+  fg.visible = layer === 'fg';
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+};
+// Background layer drawn in 2D: warm radial burst with rays.
+window.renderBg = () => {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(512, 430, 40, 512, 512, 760); gr.addColorStop(0, '#fff3a6'); gr.addColorStop(0.25, '#ffb21e'); gr.addColorStop(0.6, '#ff5a3c'); gr.addColorStop(1, '#b0124a');
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024);
+  g.save(); g.translate(512, 430); g.globalAlpha = 0.16; g.fillStyle = '#fff';
+  for (let i = 0; i < 16; i++) { g.rotate(TAU / 16); g.beginPath(); g.moveTo(0, 0); g.lineTo(-90, -900); g.lineTo(90, -900); g.closePath(); g.fill(); }
+  g.restore();
+  g.globalAlpha = 0.5; g.fillStyle = '#fff'; [[180, 200, 10], [850, 260, 14], [800, 820, 9], [210, 800, 12], [600, 140, 7]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); });
+  return c.toDataURL('image/png');
+};
+window.ready = true;
+</script>
+</body></html>
